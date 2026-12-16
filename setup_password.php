@@ -7,7 +7,7 @@ if (PHP_SAPI !== "cli") {
 }
 require_once __DIR__ . "/config/database.php";
 
-$passwordAwal = "Belajar123!"; // Ganti dengan password awal yang diinginkan 
+$passwordAwal = "Belajar123!";
 $hash = password_hash($passwordAwal, PASSWORD_DEFAULT);
 
 $stmt = $pdo->prepare("UPDATE pengguna SET Password = :password WHERE Password LIKE 'contoh_hash_%'");

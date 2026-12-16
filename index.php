@@ -103,10 +103,10 @@ elseif ($page === "layanan"):
     ];
     foreach ($layanan as $item):
     ?>
-        <article class="service-card"><div class="service-symbol">▤</div><h3><?= e($item[0]) ?></h3><p><?= e($item[1]) ?></p><small><?= jumlahData($pdo,$item[2]) ?> data tercatat</small></article>
+        <a class="service-card service-link" href="pengajuan.php?jenis=<?= e(['pengajuan_administrasi'=>'administrasi','pengajuan_skripsi'=>'skripsi','pengajuan_pembinaan'=>'pembinaan','peminjaman_barang'=>'barang','peminjaman_ruangan'=>'ruangan','pengaduan'=>'pengaduan'][$item[2]]) ?>"><div class="service-symbol">▤</div><h3><?= e($item[0]) ?></h3><p><?= e($item[1]) ?></p><small><?= jumlahData($pdo,$item[2]) ?> data tercatat</small><span class="service-cta">Buka layanan →</span></a>
     <?php endforeach; ?>
     </div>
-    <div class="notice"><strong>Catatan tahap pertama:</strong> halaman ini merupakan katalog layanan. Form pengajuan dan proses persetujuan akan dibuat pada tahap modul berikutnya setelah seluruh aturan field dan relasi tiap form dipetakan.</div>
+    <div class="section-heading"><h2>Pengajuan Saya</h2><a class="btn" href="pengajuan.php?riwayat=1">Lihat Riwayat Pengajuan →</a></div>
     <?php
 elseif ($page === "pengumuman"):
     $judul = "Pengumuman";

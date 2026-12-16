@@ -17,13 +17,13 @@ $namaTampil = $user["Nama_Tampil"] ?? $user["Username"];
 <div class="app">
     <aside class="sidebar" id="sidebar">
         <div class="brand">
-            <div class="brand-icon">P</div>
             <div><strong>SI Pelayanan</strong><small>Program Studi</small></div>
         </div>
         <div class="side-label">MENU UTAMA</div>
         <nav class="menu">
             <a class="<?= ($menuAktif ?? '') === 'dashboard' ? 'active' : '' ?>" href="index.php">▦ <span>Dashboard</span></a>
             <a href="index.php?page=layanan">▤ <span>Layanan Prodi</span></a>
+            <a href="pengajuan.php?riwayat=1">◷ <span>Riwayat Pengajuan</span></a>
             <a href="index.php?page=pengumuman">◷ <span>Pengumuman</span></a>
             <?php if (in_array($role, ["Admin", "Operator Prodi", "Kaprodi"], true)): ?>
                 <div class="side-label">PENGELOLAAN</div>
