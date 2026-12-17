@@ -12,6 +12,43 @@ if (!in_array($page, $halamanDiizinkan, true)) {
 
 $judul = "Dashboard";
 $menuAktif = $page === "dashboard" ? "dashboard" : $page;
+
+// Proses CRUD pengumuman hanya untuk Admin dan Operator Prodi.
+if ($page === "pengumuman" && $_SERVER["REQUEST_METHOD"] === "POST") {
+    wajibRole(["Admin", "Operator Prodi"]);
+    verifikasiCsrf();
+    $aksi = $_POST["aksi"] ?? "";
+    try {
+        if ($aksi === "simpan") {
+            $id = filter_input(INPUT_POST, "id", FILTER_VALIDATE_INT);
+            $judulInput = trim($_POST["judul"] ?? "");
+            $isiInput = trim($_POST["isi"] ?? "");
+            $tanggal = $_POST["tanggal"] ?? date("Y-m-d");
+            if ($judulInput === "" || $isiInput === "" || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)) {
+                throw new RuntimeException("Judul, isi, dan tanggal wajib diisi dengan benar.");
+            }
+            if ($id) {
+                $q = $pdo->prepare("UPDATE pengumuman SET Judul=?, Isi_Pengumuman=?, Tanggal_Publikasi=? WHERE ID_Pengumuman=?");
+                $q->execute([$judulInput, $isiInput, $tanggal, $id]);
+                flash("success", "Pengumuman berhasil diperbarui.");
+            } else {
+                $q = $pdo->prepare("INSERT INTO pengumuman (Judul, Isi_Pengumuman, Tanggal_Publikasi, ID_Pengguna) VALUES (?, ?, ?, ?)");
+                $q->execute([$judulInput, $isiInput, $tanggal, $user["ID_Pengguna"]]);
+                flash("success", "Pengumuman berhasil ditambahkan.");
+            }
+        } elseif ($aksi === "hapus") {
+            $id = filter_input(INPUT_POST, "id", FILTER_VALIDATE_INT);
+            if (!$id) throw new RuntimeException("ID pengumuman tidak valid.");
+            $q = $pdo->prepare("DELETE FROM pengumuman WHERE ID_Pengumuman=?");
+            $q->execute([$id]);
+            flash("success", "Pengumuman berhasil dihapus.");
+        }
+    } catch (Throwable $e) {
+        flash("error", "Gagal memproses pengumuman: " . $e->getMessage());
+    }
+    header("Location: index.php?page=pengumuman");
+    exit;
+}
 require "includes/header.php";
 
 function jumlahData(PDO $pdo, string $tabel): int
@@ -110,13 +147,38 @@ elseif ($page === "layanan"):
     <?php
 elseif ($page === "pengumuman"):
     $judul = "Pengumuman";
-    $pengumuman = $pdo->query("SELECT p.Judul,p.Isi_Pengumuman,p.Tanggal_Publikasi,u.Username
+    $bolehKelola = in_array($role, ["Admin", "Operator Prodi"], true);
+    $editId = filter_input(INPUT_GET, "edit", FILTER_VALIDATE_INT);
+    $editItem = null;
+    if ($bolehKelola && $editId) {
+        $q = $pdo->prepare("SELECT * FROM pengumuman WHERE ID_Pengumuman=?");
+        $q->execute([$editId]);
+        $editItem = $q->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+    $pengumuman = $pdo->query("SELECT p.ID_Pengumuman,p.Judul,p.Isi_Pengumuman,p.Tanggal_Publikasi,u.Username
                                FROM pengumuman p JOIN pengguna u ON p.ID_Pengguna=u.ID_Pengguna
-                               ORDER BY p.Tanggal_Publikasi DESC")->fetchAll();
+                               ORDER BY p.Tanggal_Publikasi DESC, p.ID_Pengumuman DESC")->fetchAll();
     ?>
-    <div class="page-heading"><div><p class="eyebrow">INFORMASI</p><h1>Pengumuman Prodi</h1><p class="muted">Informasi yang diterbitkan oleh pengguna sistem.</p></div></div>
+    <div class="page-heading"><div><p class="eyebrow">INFORMASI</p><h1>Pengumuman Prodi</h1><p class="muted">Informasi resmi program studi.</p></div>
+    <?php if ($bolehKelola): ?><a class="btn primary" href="index.php?page=pengumuman#form-pengumuman">+ Tambah Pengumuman</a><?php endif; ?></div>
+    <?php if ($bolehKelola): ?>
+    <div class="form-card" id="form-pengumuman" style="margin-bottom:22px">
+        <h2><?= $editItem ? "Edit Pengumuman" : "Tambah Pengumuman" ?></h2>
+        <form method="post" action="index.php?page=pengumuman">
+            <input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>">
+            <input type="hidden" name="aksi" value="simpan">
+            <input type="hidden" name="id" value="<?= e($editItem["ID_Pengumuman"] ?? "") ?>">
+            <div class="form-group"><label>Judul Pengumuman</label><input name="judul" maxlength="150" required value="<?= e($editItem["Judul"] ?? "") ?>" placeholder="Masukkan judul pengumuman"></div>
+            <div class="form-group"><label>Isi Pengumuman</label><textarea name="isi" rows="4" required placeholder="Tulis isi pengumuman"><?= e($editItem["Isi_Pengumuman"] ?? "") ?></textarea></div>
+            <div class="form-group"><label>Tanggal Publikasi</label><input type="date" name="tanggal" required value="<?= e($editItem["Tanggal_Publikasi"] ?? date("Y-m-d")) ?>"></div>
+            <div class="form-actions"><button class="btn primary" type="submit"><?= $editItem ? "Simpan Perubahan" : "Terbitkan Pengumuman" ?></button><?php if ($editItem): ?><a class="btn" href="index.php?page=pengumuman">Batal</a><?php endif; ?></div>
+        </form>
+    </div>
+    <?php endif; ?>
     <?php if (!$pengumuman): ?><div class="empty-card">Belum ada pengumuman.</div><?php endif; ?>
-    <?php foreach ($pengumuman as $item): ?><article class="announcement"><div class="announcement-date"><?= e($item["Tanggal_Publikasi"]) ?></div><div><h3><?= e($item["Judul"]) ?></h3><p><?= nl2br(e($item["Isi_Pengumuman"])) ?></p><small>Dipublikasikan oleh <?= e($item["Username"]) ?></small></div></article><?php endforeach; ?>
+    <?php foreach ($pengumuman as $item): ?><article class="announcement"><div class="announcement-date"><?= e($item["Tanggal_Publikasi"]) ?></div><div class="announcement-body"><h3><?= e($item["Judul"]) ?></h3><p><?= nl2br(e($item["Isi_Pengumuman"])) ?></p><small>Dipublikasikan oleh <?= e($item["Username"]) ?></small>
+    <?php if ($bolehKelola): ?><div class="form-actions"><a class="btn small" href="index.php?page=pengumuman&edit=<?= e($item["ID_Pengumuman"]) ?>#form-pengumuman">Edit</a><form method="post" action="index.php?page=pengumuman" onsubmit="return confirm('Yakin ingin menghapus pengumuman ini?')"><input type="hidden" name="csrf_token" value="<?= e(csrfToken()) ?>"><input type="hidden" name="aksi" value="hapus"><input type="hidden" name="id" value="<?= e($item["ID_Pengumuman"]) ?>"><button class="btn small danger" type="submit">Hapus</button></form></div><?php endif; ?>
+    </div></article><?php endforeach; ?>
     <?php
 elseif ($page === "data-pengguna"):
     wajibRole(["Admin","Operator Prodi","Kaprodi"]);
